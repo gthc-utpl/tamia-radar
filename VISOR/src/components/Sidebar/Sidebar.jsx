@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import useStore from '../../store/useStore'
 import { RADARS, BASE_LAYERS } from '../../config/radars'
 import { getFreshness, formatAge } from '../../utils/freshness'
+import { formatDateShort, formatTimeShort } from '../../utils/julianDate'
+import { useCurrentFrame } from '../../hooks/useCurrentFrame'
+import { useT } from '../../i18n'
 
 /* ── Switch ──────────────────────────────────────────── */
 function Switch({ checked, onChange }) {
@@ -22,23 +25,39 @@ function Switch({ checked, onChange }) {
 }
 
 /* ── Radar toggle row ────────────────────────────────── */
-function RadarToggle({ radar, checked, onChange, record }) {
+/* historical = animación activa: record es el frame mostrado de ese radar y se
+   indica su hora; en vivo, antigüedad del último dato (como siempre). */
+function RadarToggle({ radar, checked, onChange, record, historical = false }) {
+  const t = useT()
   const freshness = getFreshness(record?.timestamp)
   const age = record ? formatAge(record.timestamp) : null
 
-  const dotClass = {
-    fresh: 'bg-green-400',
-    stale: 'bg-amber-400',
-    offline: 'bg-red-400',
-    'no-data': 'bg-gray-600',
-  }[freshness]
+  const dotClass = historical
+    ? (record ? 'bg-blue-400' : 'bg-gray-600')
+    : {
+      fresh: 'bg-green-400',
+      stale: 'bg-amber-400',
+      offline: 'bg-red-400',
+      'no-data': 'bg-gray-600',
+    }[freshness]
 
-  const ageClass = {
-    fresh: 'text-green-400',
-    stale: 'text-amber-400',
-    offline: 'text-red-400',
-    'no-data': 'text-gray-500',
-  }[freshness]
+  const ageClass = historical
+    ? (record ? 'text-gray-300' : 'text-gray-500')
+    : {
+      fresh: 'text-green-400',
+      stale: 'text-amber-400',
+      offline: 'text-red-400',
+      'no-data': 'text-gray-500',
+    }[freshness]
+
+  const statusText = historical
+    ? (record
+      ? t('sidebar.frameShown', {
+        date: formatDateShort(record.timestamp),
+        time: formatTimeShort(record.timestamp),
+      })
+      : t('sidebar.noFrameNow'))
+    : (age ?? t('status.noDataLower'))
 
   return (
     <div className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors
@@ -52,10 +71,15 @@ function RadarToggle({ radar, checked, onChange, record }) {
           <span className="text-[13px] font-medium text-gray-100">{radar.name}</span>
           <span className="text-[11px] text-gray-500">{radar.location}</span>
         </div>
+        {radar.productNoteKey && (
+          <p className="text-[10px] leading-snug text-gray-500 break-words">
+            {t(radar.productNoteKey)}
+          </p>
+        )}
         <div className="flex items-center gap-1 mt-0.5">
           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
           <span className={`text-[10px] ${ageClass}`}>
-            {age ?? 'sin datos'}
+            {statusText}
           </span>
         </div>
       </div>
@@ -78,12 +102,13 @@ function ToggleRow({ label, checked, onChange }) {
 function OpacitySlider() {
   const opacity = useStore((s) => s.radarOpacity)
   const setRadarOpacity = useStore((s) => s.setRadarOpacity)
+  const t = useT()
 
   return (
     <div className="px-3 py-1.5">
       <div className="flex items-center justify-between mb-1.5">
         <label htmlFor="opacity-slider" className="text-[13px] text-gray-300">
-          Opacidad
+          {t('sidebar.opacity')}
         </label>
         <span className="text-[11px] font-semibold text-white bg-white/10 px-1.5 py-0.5 rounded tabular-nums">
           {opacity}%
@@ -107,12 +132,53 @@ function OpacitySlider() {
             [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white
             [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-blue-500
             [&::-moz-range-thumb]:cursor-pointer"
-          aria-label={`Opacidad: ${opacity}%`}
+          aria-label={t('sidebar.opacityAria', { value: opacity })}
         />
         <div
           className="absolute top-0 left-0 h-1.5 bg-blue-500 rounded-full pointer-events-none"
           style={{ width: `${opacity}%` }}
         />
+      </div>
+    </div>
+  )
+}
+
+/* ── Radar on top (zona de solape) ───────────────────── */
+function RadarOnTopSelector() {
+  const onTop = useStore((s) => s.radarOnTop)
+  const setOnTop = useStore((s) => s.setRadarOnTop)
+  const t = useT()
+
+  return (
+    <div className="px-3 py-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span id="radar-on-top-label" className="text-[13px] text-gray-300">
+          {t('sidebar.onTop')}
+        </span>
+        <div
+          className="inline-flex bg-white/5 rounded-lg p-0.5 border border-white/8"
+          role="group"
+          aria-labelledby="radar-on-top-label"
+        >
+          {Object.entries(RADARS).map(([id, radar]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setOnTop(id)}
+              aria-pressed={onTop === id}
+              title={t('sidebar.onTopTitle', { radar: radar.name })}
+              className={`h-6 px-2 rounded-md text-[11px] font-semibold
+                transition-all duration-150 touch-manipulation
+                focus:outline-none focus:ring-1 focus:ring-blue-400/60
+                ${onTop === id
+                  ? 'bg-blue-500 text-white shadow-sm'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-white/8'
+                }`}
+            >
+              {radar.name}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -150,11 +216,12 @@ function BaseLayerSelector() {
 
 /* ── Radar info card ─────────────────────────────────── */
 function RadarCard({ radar }) {
+  const t = useT()
   const rows = [
-    ['Cobertura', `${Math.round(radar.coverageKm)} km`],
-    ['Resolución', radar.resolution],
-    ['Actualización', radar.frequency],
-    ['Coords', `${radar.lat.toFixed(4)}°, ${radar.lon.toFixed(4)}°`],
+    [t('radar.coverage'), `${Math.round(radar.coverageKm)} km`],
+    [t('radar.resolution'), radar.resolution],
+    [t('radar.update'), radar.frequency],
+    [t('radar.coords'), `${radar.lat.toFixed(4)}°, ${radar.lon.toFixed(4)}°`],
   ]
 
   return (
@@ -196,7 +263,10 @@ export default function Sidebar() {
   const showCoverage = useStore((s) => s.showCoverage)
   const setShowCoverage = useStore((s) => s.setShowCoverage)
   const latestRecords = useStore((s) => s.latestRecords)
+  const animationActive = useStore((s) => s.animationActive)
+  const frameData = useCurrentFrame() // frame mostrado por radar (solo en animación)
   const closeRef = useRef(null)
+  const t = useT()
   const [, setTick] = useState(0)
 
   useEffect(() => {
@@ -244,13 +314,13 @@ export default function Sidebar() {
           ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
         role="dialog"
         aria-modal="true"
-        aria-label="Panel de configuración"
+        aria-label={t('sidebar.region')}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-3 py-2.5 border-b border-white/8 shrink-0">
           <h2 className="text-sm font-bold flex items-center gap-2">
             <i className="fas fa-sliders-h text-blue-400 text-xs" />
-            Configuración
+            {t('sidebar.title')}
           </h2>
           <button
             ref={closeRef}
@@ -258,7 +328,7 @@ export default function Sidebar() {
             className="w-8 h-8 flex items-center justify-center rounded-lg
               hover:bg-white/10 active:bg-white/15 transition-colors touch-manipulation
               focus:outline-none focus:ring-2 focus:ring-blue-400/60 text-gray-400 hover:text-white"
-            aria-label="Cerrar (Esc)"
+            aria-label={t('sidebar.close')}
           >
             <i className="fas fa-times text-sm" />
           </button>
@@ -269,7 +339,7 @@ export default function Sidebar() {
 
           {/* Radares */}
           <div className="space-y-1">
-            <SectionLabel>Radares</SectionLabel>
+            <SectionLabel>{t('sidebar.radars')}</SectionLabel>
             <div className="space-y-0.5 px-1">
               {Object.entries(RADARS).map(([id, radar]) => (
                 <RadarToggle
@@ -277,7 +347,8 @@ export default function Sidebar() {
                   radar={radar}
                   checked={radarVisibility[id]}
                   onChange={(v) => setRadarVisibility(id, v)}
-                  record={latestRecords[id]}
+                  record={animationActive ? frameData?.[id] : latestRecords[id]}
+                  historical={animationActive}
                 />
               ))}
             </div>
@@ -285,18 +356,19 @@ export default function Sidebar() {
 
           {/* Visualización */}
           <div className="space-y-1">
-            <SectionLabel>Visualización</SectionLabel>
+            <SectionLabel>{t('sidebar.display')}</SectionLabel>
             <ToggleRow
-              label="Marcadores"
+              label={t('sidebar.markers')}
               checked={showMarkers}
               onChange={setShowMarkers}
             />
             <ToggleRow
-              label="Relleno cobertura"
+              label={t('sidebar.coverageFill')}
               checked={showCoverage}
               onChange={setShowCoverage}
             />
             <OpacitySlider />
+            <RadarOnTopSelector />
           </div>
 
           {/* Separator */}
@@ -304,7 +376,7 @@ export default function Sidebar() {
 
           {/* Mapa base */}
           <div className="space-y-1.5">
-            <SectionLabel>Mapa base</SectionLabel>
+            <SectionLabel>{t('sidebar.baseMap')}</SectionLabel>
             <BaseLayerSelector />
           </div>
 
@@ -313,7 +385,7 @@ export default function Sidebar() {
 
           {/* Info técnica */}
           <div className="space-y-1.5">
-            <SectionLabel>Información técnica</SectionLabel>
+            <SectionLabel>{t('sidebar.techInfo')}</SectionLabel>
             <div className="px-3 space-y-2">
               {Object.entries(RADARS).map(([id, radar]) => (
                 <RadarCard key={id} radar={radar} />

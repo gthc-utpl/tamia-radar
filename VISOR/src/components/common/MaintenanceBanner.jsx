@@ -2,11 +2,13 @@ import { useState, useEffect, useRef } from 'react'
 import useStore from '../../store/useStore'
 import { getFreshness } from '../../utils/freshness'
 import { RADARS } from '../../config/radars'
+import { useT } from '../../i18n'
 
 export default function MaintenanceBanner() {
   const latestRecords = useStore((s) => s.latestRecords)
   const animationActive = useStore((s) => s.animationActive)
   const [dismissed, setDismissed] = useState(false)
+  const t = useT()
   const prevBothOffline = useRef(false)
 
   const bothOffline = Object.keys(RADARS).every((id) => {
@@ -35,12 +37,12 @@ export default function MaintenanceBanner() {
           <div className="flex items-center gap-2">
             <i className="fas fa-exclamation-triangle text-amber-300 text-sm" />
             <span className="text-white font-semibold text-sm">
-              Mensaje de clima.utpl.edu.ec
+              {t('banner.title')}
             </span>
           </div>
           <button
             onClick={() => setDismissed(true)}
-            aria-label="Cerrar aviso"
+            aria-label={t('banner.close')}
             className="text-white/70 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white/50 rounded"
           >
             <i className="fas fa-times text-sm" />
@@ -50,13 +52,8 @@ export default function MaintenanceBanner() {
         {/* Body */}
         <div className="bg-white px-5 py-4">
           <p className="text-gray-700 text-sm leading-relaxed text-justify">
-            Los radares meteorológicos <strong>GUAXX (Celica)</strong> y{' '}
-            <strong>LOXX (Loja)</strong> no están transmitiendo información en
-            este momento. Es posible que los equipos se encuentren en proceso de
-            mantenimiento o presenten una interrupción temporal en la señal. El
-            visor actualizará los datos automáticamente cuando se restablezca la
-            transmisión. Agradecemos tu interés en el monitoreo meteorológico de
-            la UTPL.
+            {t('banner.body1')}<strong>GUAXX (Celica)</strong>{t('banner.body2')}
+            <strong>LOXX (Loja)</strong>{t('banner.body3')}
           </p>
         </div>
       </div>

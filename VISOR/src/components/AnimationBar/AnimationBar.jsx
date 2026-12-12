@@ -6,6 +6,7 @@ import { useRadarData } from '../../hooks/useRadarData'
 import { ANIMATION_CONFIG } from '../../config/radars'
 import { formatTimestamp, toDatetimeLocalString } from '../../utils/julianDate'
 import Timeline from './Timeline'
+import { useT } from '../../i18n'
 
 /* ── Icon button ─────────────────────────────────────── */
 function Btn({ onClick, icon, label, disabled = false, primary = false }) {
@@ -70,6 +71,7 @@ export default function AnimationBar() {
   const customDate = useStore((s) => s.customDate)
   const setCustomDate = useStore((s) => s.setCustomDate)
   const frameData = useCurrentFrame()
+  const t = useT()
 
   const [dateStatus, setDateStatus] = useState(null)
   const [mobileExpanded, setMobileExpanded] = useState(false)
@@ -78,7 +80,7 @@ export default function AnimationBar() {
   const hasAutoPlayed = useRef(false)
 
   const {
-    nextFrame, prevFrame, goToFirst, goToLast, togglePlay,
+    nextFrame, prevFrame, goToFirst, goToLast, togglePlay, seekTo,
     totalFrames, isPlaying,
   } = useAnimation()
   const { loadAnimationData, refreshAnimationFrames } = useRadarData()
@@ -127,21 +129,21 @@ export default function AnimationBar() {
 
   const handleApplyCustomDate = useCallback(() => {
     if (!customDate || !customDate.trim()) {
-      setDateStatus({ type: 'error', msg: 'Seleccione una fecha y hora.' })
+      setDateStatus({ type: 'error', msg: t('anim.errSelectDate') })
       return
     }
     const d = new Date(customDate)
     if (d > new Date()) {
-      setDateStatus({ type: 'error', msg: 'La fecha no puede ser futura.' })
+      setDateStatus({ type: 'error', msg: t('anim.errFutureDate') })
       return
     }
     if ((new Date() - d) / 864e5 > 30) {
-      setDateStatus({ type: 'warning', msg: 'Datos antiguos (>30 días) podrían no estar disponibles.' })
+      setDateStatus({ type: 'warning', msg: t('anim.warnOldData') })
     } else {
       setDateStatus(null)
     }
     loadData(d)
-  }, [loadData, customDate])
+  }, [loadData, customDate, t])
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -200,7 +202,7 @@ export default function AnimationBar() {
         border-t border-white/10 shadow-[0_-2px_20px_rgba(0,0,0,0.5)]
         safe-area-bottom"
       role="region"
-      aria-label="Controles de animación"
+      aria-label={t('anim.region')}
     >
       {/* Preload progress */}
       {preloadProgress && (
@@ -217,13 +219,14 @@ export default function AnimationBar() {
         <div className="flex items-center justify-center gap-2 py-1 text-[11px] text-blue-300">
           <i className="fas fa-circle-notch fa-spin text-[10px]" />
           {preloadProgress
-            ? `Precargando ${preloadProgress.loaded}/${preloadProgress.total}`
-            : 'Cargando…'}
+            ? t('anim.preloading', { loaded: preloadProgress.loaded, total: preloadProgress.total })
+            : t('anim.loading')}
         </div>
       )}
 
       {/* Timeline */}
-      <Timeline />
+      {/* seekTo/totalFrames por props: un solo useAnimation (un solo temporizador) */}
+      <Timeline seekTo={seekTo} totalFrames={totalFrames} />
 
       {/* ════════ DESKTOP ════════ */}
       <div className="hidden sm:flex items-center gap-2 px-3 pb-3 pt-2">
@@ -242,14 +245,14 @@ export default function AnimationBar() {
         {/* Zone 2 — Playback + Speed */}
         <div className="flex-1 flex items-center justify-center gap-2">
           <div className="flex items-center gap-0.5">
-            <Btn onClick={goToFirst} icon="fa-backward-fast" label="Primer frame" disabled={ctrl} />
-            <Btn onClick={prevFrame} icon="fa-backward-step" label="Anterior" disabled={ctrl} />
-            <Btn onClick={togglePlay} icon={isPlaying ? 'fa-pause' : 'fa-play'} label={isPlaying ? 'Pausar' : 'Reproducir'} disabled={ctrl} primary />
-            <Btn onClick={nextFrame} icon="fa-forward-step" label="Siguiente" disabled={ctrl} />
-            <Btn onClick={goToLast} icon="fa-forward-fast" label="Último frame" disabled={ctrl} />
+            <Btn onClick={goToFirst} icon="fa-backward-fast" label={t('anim.first')} disabled={ctrl} />
+            <Btn onClick={prevFrame} icon="fa-backward-step" label={t('anim.prev')} disabled={ctrl} />
+            <Btn onClick={togglePlay} icon={isPlaying ? 'fa-pause' : 'fa-play'} label={isPlaying ? t('anim.pause') : t('anim.play')} disabled={ctrl} primary />
+            <Btn onClick={nextFrame} icon="fa-forward-step" label={t('anim.next')} disabled={ctrl} />
+            <Btn onClick={goToLast} icon="fa-forward-fast" label={t('anim.last')} disabled={ctrl} />
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[10px] text-gray-500 uppercase font-semibold">Velocidad</span>
+            <span className="text-[10px] text-gray-500 uppercase font-semibold">{t('anim.speed')}</span>
             <Pills options={ANIMATION_CONFIG.speeds} value={speed} onChange={setSpeed} />
           </div>
         </div>
@@ -259,14 +262,14 @@ export default function AnimationBar() {
         {/* Zone 3 — Data config */}
         <div className="flex items-center gap-1.5 shrink-0">
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] text-gray-500 uppercase font-semibold">Intervalo</span>
+            <span className="text-[10px] text-gray-500 uppercase font-semibold">{t('anim.period')}</span>
             <Pills options={ANIMATION_CONFIG.periods} value={period} onChange={setPeriod} disabled={isLoading} />
           </div>
           <div className="w-px h-5 bg-white/6" />
           <button
             onClick={isLiveMode ? undefined : handleGoLive}
             disabled={isLoading}
-            title={isLiveMode ? 'Modo en vivo — auto-actualización activa' : 'Volver a tiempo real'}
+            title={isLiveMode ? t('anim.liveModeAuto') : t('anim.backToLive')}
             className={`h-7 px-2 rounded-md text-[11px] font-semibold flex items-center gap-1.5
               transition-colors disabled:opacity-50 touch-manipulation shrink-0
               focus:outline-none focus:ring-2 focus:ring-blue-400/60
@@ -277,16 +280,16 @@ export default function AnimationBar() {
           >
             <span className={`inline-block w-1.5 h-1.5 rounded-full
               ${isLiveMode ? 'bg-green-400 animate-pulse' : 'bg-gray-600'}`} />
-            En vivo
+            {t('anim.live')}
           </button>
-          <span className="text-[10px] text-gray-500 uppercase font-semibold">Fecha</span>
+          <span className="text-[10px] text-gray-500 uppercase font-semibold">{t('anim.date')}</span>
           <input
             id="custom-date-input"
             type="datetime-local"
             value={customDate || toDatetimeLocalString(new Date())}
             onChange={(e) => { setCustomDate(e.target.value); setDateStatus(null) }}
             max={toDatetimeLocalString(new Date())}
-            title={`Fecha final — se cargarán ${period}h previas`}
+            title={t('anim.dateInputTitle', { period })}
             className="bg-gray-900/60 text-white text-xs px-2 h-7 w-44
               rounded-md border border-white/12
               focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400/30
@@ -295,13 +298,13 @@ export default function AnimationBar() {
           <button
             onClick={handleApplyCustomDate}
             disabled={isLoading}
-            title={`Cargar ${period}h previas a la fecha seleccionada`}
+            title={t('anim.loadTitle', { period })}
             className="h-7 px-2.5 bg-blue-500 hover:bg-blue-600 active:bg-blue-700
               text-white text-[11px] font-semibold rounded-md transition-colors
               disabled:opacity-50 touch-manipulation
               focus:outline-none focus:ring-2 focus:ring-blue-400"
           >
-            Cargar
+            {t('anim.load')}
           </button>
         </div>
 
@@ -333,11 +336,11 @@ export default function AnimationBar() {
 
           {/* Playback */}
           <div className="flex items-center gap-0.5">
-            <Btn onClick={goToFirst} icon="fa-backward-fast" label="Primer frame" disabled={ctrl} />
-            <Btn onClick={prevFrame} icon="fa-backward-step" label="Anterior" disabled={ctrl} />
-            <Btn onClick={togglePlay} icon={isPlaying ? 'fa-pause' : 'fa-play'} label={isPlaying ? 'Pausar' : 'Reproducir'} disabled={ctrl} primary />
-            <Btn onClick={nextFrame} icon="fa-forward-step" label="Siguiente" disabled={ctrl} />
-            <Btn onClick={goToLast} icon="fa-forward-fast" label="Último frame" disabled={ctrl} />
+            <Btn onClick={goToFirst} icon="fa-backward-fast" label={t('anim.first')} disabled={ctrl} />
+            <Btn onClick={prevFrame} icon="fa-backward-step" label={t('anim.prev')} disabled={ctrl} />
+            <Btn onClick={togglePlay} icon={isPlaying ? 'fa-pause' : 'fa-play'} label={isPlaying ? t('anim.pause') : t('anim.play')} disabled={ctrl} primary />
+            <Btn onClick={nextFrame} icon="fa-forward-step" label={t('anim.next')} disabled={ctrl} />
+            <Btn onClick={goToLast} icon="fa-forward-fast" label={t('anim.last')} disabled={ctrl} />
           </div>
         </div>
 
@@ -348,7 +351,7 @@ export default function AnimationBar() {
             text-[10px] text-gray-500 hover:text-gray-300 transition-colors touch-manipulation"
         >
           <span className="uppercase font-semibold tracking-wider">
-            {mobileExpanded ? 'Menos opciones' : 'Más opciones'}
+            {mobileExpanded ? t('anim.fewerOptions') : t('anim.moreOptions')}
           </span>
           <i className={`fas fa-chevron-down text-[8px] transition-transform duration-200
             ${mobileExpanded ? 'rotate-180' : ''}`} />
@@ -361,11 +364,11 @@ export default function AnimationBar() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1">
-                  <span className="text-[9px] text-gray-500 uppercase font-semibold">Intervalo</span>
+                  <span className="text-[9px] text-gray-500 uppercase font-semibold">{t('anim.period')}</span>
                   <Pills options={ANIMATION_CONFIG.periods} value={period} onChange={setPeriod} disabled={isLoading} />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-[9px] text-gray-500 uppercase font-semibold">Velocidad</span>
+                  <span className="text-[9px] text-gray-500 uppercase font-semibold">{t('anim.speed')}</span>
                   <Pills options={ANIMATION_CONFIG.speeds} value={speed} onChange={setSpeed} />
                 </div>
               </div>
@@ -376,7 +379,7 @@ export default function AnimationBar() {
               <button
                 onClick={isLiveMode ? undefined : handleGoLive}
                 disabled={isLoading}
-                title={isLiveMode ? 'Modo en vivo' : 'Volver a tiempo real'}
+                title={isLiveMode ? t('anim.liveMode') : t('anim.backToLive')}
                 className={`h-7 px-2 rounded-md text-[10px] font-semibold flex items-center gap-1 shrink-0
                   transition-colors disabled:opacity-50 touch-manipulation
                   ${isLiveMode
@@ -386,9 +389,9 @@ export default function AnimationBar() {
               >
                 <span className={`inline-block w-1.5 h-1.5 rounded-full
                   ${isLiveMode ? 'bg-green-400 animate-pulse' : 'bg-gray-600'}`} />
-                En vivo
+                {t('anim.live')}
               </button>
-              <span className="text-[9px] text-gray-500 uppercase font-semibold shrink-0">Fecha</span>
+              <span className="text-[9px] text-gray-500 uppercase font-semibold shrink-0">{t('anim.date')}</span>
               <input
                 type="datetime-local"
                 value={customDate || toDatetimeLocalString(new Date())}
@@ -406,7 +409,7 @@ export default function AnimationBar() {
                   text-white text-[11px] font-semibold rounded-md transition-colors shrink-0
                   disabled:opacity-50 touch-manipulation"
               >
-                Cargar
+                {t('anim.load')}
               </button>
             </div>
             {dateStatus && (

@@ -7,6 +7,7 @@ import {
   getAllImageUrls,
 } from '../services/radarService'
 import { startPreload, abortPendingLoads, preloadBatch } from '../services/imageCache'
+import { t } from '../i18n'
 
 export function useRadarData() {
   const setLatestRecord = useStore((s) => s.setLatestRecord)
@@ -18,7 +19,7 @@ export function useRadarData() {
   const addToast = useStore((s) => s.addToast)
 
   const loadLatest = useCallback(async () => {
-    setIsLoading(true, 'Cargando datos más recientes...')
+    setIsLoading(true, t('load.latest'))
     const radarIds = Object.keys(RADARS)
 
     try {
@@ -36,10 +37,10 @@ export function useRadarData() {
         (r) => r.status === 'fulfilled' && r.value
       ).length
       if (loaded === 0) {
-        addToast('No se encontraron datos recientes', 'warning')
+        addToast(t('load.noRecent'), 'warning')
       }
     } catch (err) {
-      addToast('Error al cargar datos: ' + err.message, 'error')
+      addToast(t('load.error') + err.message, 'error')
     } finally {
       setIsLoading(false)
     }
@@ -47,7 +48,7 @@ export function useRadarData() {
 
   const loadAnimationData = useCallback(
     async (endDate, hoursBack) => {
-      setIsLoading(true, 'Cargando datos para animación...')
+      setIsLoading(true, t('load.animation'))
       abortPendingLoads()
 
       const radarIds = Object.keys(RADARS)
@@ -74,7 +75,7 @@ export function useRadarData() {
           .map((t) => new Date(t))
 
         if (timestamps.length === 0) {
-          addToast('No hay datos disponibles para el periodo seleccionado', 'warning')
+          addToast(t('load.noPeriodData'), 'warning')
           setIsLoading(false)
           return
         }
@@ -84,7 +85,7 @@ export function useRadarData() {
         setCurrentFrameIndex(0)
 
         // Preload images
-        setIsLoading(true, 'Precargando imágenes...')
+        setIsLoading(true, t('load.preloadImages'))
         const allUrls = radarIds.flatMap((id) =>
           getAllImageUrls(allRadarRecords[id] || [])
         )
@@ -97,12 +98,12 @@ export function useRadarData() {
 
         setPreloadProgress(null)
         addToast(
-          `${timestamps.length} frames cargados correctamente`,
+          t('load.framesLoaded', { count: timestamps.length }),
           'success'
         )
       } catch (err) {
         if (err.name !== 'AbortError') {
-          addToast('Error al cargar animación: ' + err.message, 'error')
+          addToast(t('load.animError') + err.message, 'error')
         }
       } finally {
         setIsLoading(false)
@@ -177,7 +178,7 @@ export function useRadarData() {
         }
       } catch (err) {
         if (err.name !== 'AbortError') {
-          addToast('Error al actualizar frames: ' + err.message, 'error')
+          addToast(t('load.refreshError') + err.message, 'error')
         }
       }
     },

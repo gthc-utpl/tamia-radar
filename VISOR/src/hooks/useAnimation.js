@@ -2,6 +2,9 @@ import { useEffect, useRef, useCallback } from 'react'
 import useStore from '../store/useStore'
 import { ANIMATION_CONFIG } from '../config/radars'
 
+/* Lleva su propio bucle requestAnimationFrame: debe instanciarse UNA sola vez
+   (en AnimationBar). Cada instancia extra añade otro temporizador y el frame
+   avanza de dos en dos. Los demás componentes reciben las acciones por props. */
 export function useAnimation() {
   const isPlaying = useStore((s) => s.isPlaying)
   const setIsPlaying = useStore((s) => s.setIsPlaying)

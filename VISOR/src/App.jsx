@@ -11,6 +11,7 @@ import MaintenanceBanner from './components/common/MaintenanceBanner'
 import useStore from './store/useStore'
 import { useRadarData } from './hooks/useRadarData'
 import { useWebSocketUpdates } from './hooks/useWebSocketUpdates'
+import { useT } from './i18n'
 
 const AUTO_REFRESH_MS = 3 * 60 * 1000 // 3 minutes
 
@@ -18,6 +19,14 @@ export default function App() {
   const mapRef = useRef(null)
   const { loadLatest } = useRadarData()
   const animationActive = useStore((s) => s.animationActive)
+  const lang = useStore((s) => s.lang)
+  const t = useT()
+
+  // Idioma del documento (lang y título de la pestaña)
+  useEffect(() => {
+    document.documentElement.lang = lang
+    document.title = t('app.title')
+  }, [lang, t])
 
   // WebSocket en tiempo real (si VITE_ENABLE_WS='true'); el polling de abajo
   // sigue actuando como respaldo. Gating interno respeta las reglas de hooks.

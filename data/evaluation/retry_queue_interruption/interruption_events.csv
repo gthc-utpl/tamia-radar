@@ -1,0 +1,11 @@
+event,time_local,source
+last_upload_before_interruption,2026-12-08T01:00:28,"node log, 1 s resolution"
+path_blocked_T0,2026-12-08T01:00:31.735,route to the API removed
+queue_snapshot_3_entries,2026-12-08T01:17,queue file copied
+queue_6_entries_end_of_last_cycle,2026-12-08T01:30:48,"node log, 1 s resolution"
+path_restored_T1,2026-12-08T01:30:54.582,route to the API restored
+api_reachable_again,2026-12-08T01:31:03.714,TCP 443 test
+next_volume_detected,2026-12-08T01:35:11,"node log, 1 s resolution"
+first_queued_frame_delivered,2026-12-08T01:35:27,"node log, 1 s resolution"
+last_queued_frame_delivered,2026-12-08T01:35:28,"node log, 1 s resolution"
+queue_file_empty,2026-12-08T01:35:28.538,modification time of the queue file

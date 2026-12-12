@@ -1,4 +1,5 @@
 import useStore from '../../store/useStore'
+import { useT } from '../../i18n'
 
 const ICONS = {
   success: 'fa-check-circle text-green-400',
@@ -10,6 +11,7 @@ const ICONS = {
 export default function ToastContainer() {
   const toasts = useStore((s) => s.toasts)
   const removeToast = useStore((s) => s.removeToast)
+  const t = useT()
 
   if (toasts.length === 0) return null
 
@@ -32,7 +34,7 @@ export default function ToastContainer() {
             onClick={() => removeToast(toast.id)}
             className="w-6 h-6 flex items-center justify-center text-gray-400
               hover:text-white transition-colors shrink-0"
-            aria-label="Cerrar notificación"
+            aria-label={t('toast.close')}
           >
             <i className="fas fa-times text-xs" />
           </button>

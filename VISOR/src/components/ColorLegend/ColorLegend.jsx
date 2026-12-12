@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import useStore from '../../store/useStore'
-import { DBZ_LEGEND } from '../../config/radars'
+import { DBZ_LEGEND, RADARS } from '../../config/radars'
+import { useT } from '../../i18n'
 
 /* ── Geometry derived from the 13-class scale (colours/ranges unchanged) ──
    Boundaries run bottom→top: 8,10,15,…,65,70 (14 values, 13 equal cells).
@@ -23,12 +24,12 @@ const TICKS = [70, 60, 50, 40, 30, 20, 10]
 
 /* Four rain-intensity categories, anchored at the centre of their band.
    a/b are boundary indices: ligera 8–25, moderada 25–40, fuerte 40–55,
-   muy fuerte 55–70 dBZ.                                                    */
+   muy fuerte 55–70 dBZ. Textos (l1/l2) en i18n: legend.cat.<id>.l1/.l2     */
 const CATEGORIES = [
-  { l1: 'Lluvia', l2: 'muy fuerte', icon: 'fa-cloud-bolt',          a: 10, b: 13 },
-  { l1: 'Lluvia', l2: 'fuerte',     icon: 'fa-cloud-showers-heavy', a: 7,  b: 10 },
-  { l1: 'Lluvia', l2: 'moderada',   icon: 'fa-cloud-showers-water', a: 4,  b: 7  },
-  { l1: 'Lluvia', l2: 'ligera',     icon: 'fa-cloud-rain',          a: 0,  b: 4  },
+  { id: 'veryHeavy', icon: 'fa-cloud-bolt',          a: 10, b: 13 },
+  { id: 'heavy',     icon: 'fa-cloud-showers-heavy', a: 7,  b: 10 },
+  { id: 'moderate',  icon: 'fa-cloud-showers-water', a: 4,  b: 7  },
+  { id: 'light',     icon: 'fa-cloud-rain',          a: 0,  b: 4  },
 ].map((c) => ({ ...c, top: topPctForIdx((c.a + c.b) / 2) }))
 
 const BAR_H = 320 // px — tall enough for rotated category labels
@@ -37,17 +38,58 @@ const MOBILE_BAR_H = 200 // px — barra de escala compacta para móvil
 /* Bar bottom→top = navy(8) → dark-red(70): reverse so highest dBZ on top */
 const CELLS_TOP_DOWN = [...DBZ_LEGEND].reverse()
 
+/* Preferencia «mostrar categorías de lluvia»: oculta por defecto, guardada
+   en localStorage (si no está disponible, dura solo la sesión).            */
+const RAIN_CATEGORIES_KEY = 'tamia.legend.showRainCategories'
+
+function readRainCategoriesPref() {
+  try {
+    return window.localStorage.getItem(RAIN_CATEGORIES_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function writeRainCategoriesPref(value) {
+  try {
+    window.localStorage.setItem(RAIN_CATEGORIES_KEY, String(value))
+  } catch {
+    /* localStorage no disponible (modo privado, almacenamiento bloqueado) */
+  }
+}
+
+/* Botón discreto para mostrar/ocultar las categorías de intensidad de lluvia */
+function RainCategoriesToggle({ active, onToggle, className = '' }) {
+  const t = useT()
+  const label = active ? t('legend.hideRain') : t('legend.showRain')
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className={`flex items-center justify-center shrink-0 rounded transition-colors touch-manipulation
+        focus:outline-none focus:ring-2 focus:ring-blue-400/60
+        ${active ? 'text-blue-300 bg-white/10' : 'text-gray-500 hover:text-gray-300 hover:bg-white/5 active:bg-white/10'}
+        ${className}`}
+      title={label}
+      aria-label={label}
+    >
+      <i className="fas fa-cloud-rain" aria-hidden="true" />
+    </button>
+  )
+}
+
 /* ── Desktop vertical panel ──────────────────────────── */
-function DesktopLegend({ barHeight }) {
+function DesktopLegend({ barHeight, showRainCategories, onToggleRainCategories }) {
   const minimized = useStore((s) => s.legendMinimized)
   const setLegendMinimized = useStore((s) => s.setLegendMinimized)
+  const t = useT()
 
   return (
     <div
       className="hidden sm:block fixed z-[999] text-white transition-all duration-200 left-2.5"
       style={{ bottom: `${barHeight + 20}px` }}
       role="region"
-      aria-label="Leyenda de reflectividad dBZ"
+      aria-label={t('legend.regionDesktop')}
     >
       <div className="bg-gray-950/90 backdrop-blur-sm rounded-lg shadow-xl border border-white/10
         overflow-hidden">
@@ -65,7 +107,7 @@ function DesktopLegend({ barHeight }) {
             style={{ background: `linear-gradient(135deg, ${DBZ_LEGEND[0].color}, ${DBZ_LEGEND[6].color}, ${DBZ_LEGEND[12].color})` }}
             aria-hidden="true"
           />
-          <span className="text-gray-300">Reflectividad (dBZ)</span>
+          <span className="text-gray-300">{t('legend.title')}</span>
           <i className={`fas fa-chevron-${minimized ? 'up' : 'down'} text-[8px] text-gray-500 ml-auto`} />
         </button>
 
@@ -73,23 +115,25 @@ function DesktopLegend({ barHeight }) {
           <div className="px-2.5 pb-2 pt-1">
             <div className="flex items-stretch" style={{ height: `${BAR_H}px` }}>
 
-              {/* Category labels (rotated, two lines, left of the bar) */}
-              <div className="relative shrink-0" style={{ width: '30px' }} aria-hidden="true">
-                {CATEGORIES.map((c) => (
-                  <div
-                    key={c.l2}
-                    className="absolute left-1/2 flex items-center gap-1
-                      text-[8px] font-medium text-gray-200"
-                    style={{ top: `${c.top}%`, transform: 'translate(-50%,-50%) rotate(-90deg)', transformOrigin: 'center' }}
-                  >
-                    <i className={`fas ${c.icon} text-[9px] text-gray-400`} />
-                    <span className="flex flex-col items-center text-center leading-tight">
-                      <span className="whitespace-nowrap">{c.l1}</span>
-                      <span className="whitespace-nowrap">{c.l2}</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {/* Category labels (rotated, two lines, left of the bar) — opcionales */}
+              {showRainCategories && (
+                <div className="relative shrink-0" style={{ width: '30px' }} aria-hidden="true">
+                  {CATEGORIES.map((c) => (
+                    <div
+                      key={c.id}
+                      className="absolute left-1/2 flex items-center gap-1
+                        text-[8px] font-medium text-gray-200"
+                      style={{ top: `${c.top}%`, transform: 'translate(-50%,-50%) rotate(-90deg)', transformOrigin: 'center' }}
+                    >
+                      <i className={`fas ${c.icon} text-[9px] text-gray-400`} />
+                      <span className="flex flex-col items-center text-center leading-tight">
+                        <span className="whitespace-nowrap">{t(`legend.cat.${c.id}.l1`)}</span>
+                        <span className="whitespace-nowrap">{t(`legend.cat.${c.id}.l2`)}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Classified colour bar */}
               <div
@@ -133,14 +177,36 @@ function DesktopLegend({ barHeight }) {
                   className="whitespace-nowrap text-[9px] text-gray-300 tracking-wide"
                   style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
                 >
-                  Factor de reflectividad (dBZ)
+                  {t('legend.axis')}
                 </span>
               </div>
             </div>
 
-            {/* Floor note reconciling the 8 dBZ threshold */}
-            <div className="mt-1 text-[8px] text-gray-500 leading-none">
-              {'<'}{BASE_VAL} dBZ: transparente
+            {/* Floor note reconciling the 8 dBZ threshold + rain-category toggle */}
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <span className="text-[8px] text-gray-500 leading-none">
+                {'<'}{BASE_VAL} dBZ: {t('legend.transparent')}
+              </span>
+              <RainCategoriesToggle
+                active={showRainCategories}
+                onToggle={onToggleRainCategories}
+                className="w-5 h-5 text-[10px]"
+              />
+            </div>
+
+            {/* Tipo de producto de cada capa (clave i18n en config/radars.js).
+                w-0 min-w-full: no ensancha la leyenda; el texto parte si no cabe */}
+            <div className="mt-1 w-0 min-w-full space-y-0.5">
+              {Object.values(RADARS).map((radar) => (
+                <div key={radar.id} className="flex items-start gap-1 text-[9px] text-gray-500 leading-tight">
+                  <span
+                    className="mt-[3px] w-[5px] h-[5px] rounded-full shrink-0"
+                    style={{ backgroundColor: radar.colorHex }}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 break-words">{radar.name}: {t(radar.productShortKey)}</span>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -150,17 +216,18 @@ function DesktopLegend({ barHeight }) {
 }
 
 /* ── Mobile compact vertical panel ────────────────────── */
-function MobileLegend({ barHeight }) {
+function MobileLegend({ barHeight, showRainCategories, onToggleRainCategories }) {
   const minimized = useStore((s) => s.legendMinimized)
   const setLegendMinimized = useStore((s) => s.setLegendMinimized)
   const [expanded, setExpanded] = useState(false)
+  const t = useT()
 
   return (
     <div
       className="sm:hidden fixed z-[999] text-white transition-all duration-200 left-2"
       style={{ bottom: `${barHeight + 8}px` }}
       role="region"
-      aria-label="Leyenda de intensidad dBZ"
+      aria-label={t('legend.regionMobile')}
     >
       {/* Minimized: small floating button */}
       {minimized ? (
@@ -169,7 +236,7 @@ function MobileLegend({ barHeight }) {
           className="flex items-center gap-1.5 bg-gray-950/90 backdrop-blur-sm rounded-lg
             shadow-xl border border-white/10 px-2 py-1.5
             active:bg-white/10 transition-colors touch-manipulation"
-          aria-label="Mostrar leyenda"
+          aria-label={t('legend.show')}
         >
           <span
             className="w-4 h-4 rounded-sm shrink-0 border border-black/20"
@@ -188,49 +255,60 @@ function MobileLegend({ barHeight }) {
             <span className="text-[9px] text-gray-400 font-semibold uppercase">
               dBZ
             </span>
-            <button
-              onClick={() => setLegendMinimized(true)}
-              className="flex items-center justify-center w-4 h-4 rounded
-                text-gray-500 active:bg-white/10 transition-colors touch-manipulation"
-              aria-label="Minimizar leyenda"
-            >
-              <i className="fas fa-chevron-down text-[7px]" />
-            </button>
+            <div className="flex items-center gap-0.5">
+              <RainCategoriesToggle
+                active={showRainCategories}
+                onToggle={onToggleRainCategories}
+                className="w-4 h-4 text-[8px]"
+              />
+              <button
+                onClick={() => setLegendMinimized(true)}
+                className="flex items-center justify-center w-4 h-4 rounded
+                  text-gray-500 active:bg-white/10 transition-colors touch-manipulation"
+                aria-label={t('legend.minimize')}
+              >
+                <i className="fas fa-chevron-down text-[7px]" />
+              </button>
+            </div>
           </div>
 
           {/* Escala continua (misma que escritorio, compacta) — tocar revela
-              los nombres de categoría */}
+              la nota de umbral y, si están activadas, los nombres de categoría */}
           <div
             className="px-1.5 pb-1.5 cursor-pointer"
             onClick={() => setExpanded((v) => !v)}
             role="button"
             tabIndex={0}
             aria-expanded={expanded}
-            aria-label="Escala de reflectividad; tocar para ver nombres de categoría"
+            aria-label={showRainCategories
+              ? t('legend.scaleTapCategories')
+              : t('legend.scaleTapNote')}
           >
             <div className="flex items-stretch" style={{ height: `${MOBILE_BAR_H}px` }}>
 
-              {/* Iconos de categoría (siempre) + nombres (al tocar), a la izquierda */}
-              <div
-                className="relative shrink-0 transition-all duration-200"
-                style={{ width: expanded ? '60px' : '14px' }}
-              >
-                {CATEGORIES.map((c) => (
-                  <div
-                    key={c.l2}
-                    className="absolute left-0 flex items-center gap-1"
-                    style={{ top: `${c.top}%`, transform: 'translateY(-50%)' }}
-                  >
-                    <i className={`fas ${c.icon} text-[10px] text-gray-300 shrink-0`} />
-                    {expanded && (
-                      <span className="flex flex-col leading-tight text-[8px] font-medium text-gray-200">
-                        <span className="whitespace-nowrap">{c.l1}</span>
-                        <span className="whitespace-nowrap">{c.l2}</span>
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
+              {/* Iconos de categoría + nombres (al tocar), a la izquierda — opcionales */}
+              {showRainCategories && (
+                <div
+                  className="relative shrink-0 transition-all duration-200"
+                  style={{ width: expanded ? '60px' : '14px' }}
+                >
+                  {CATEGORIES.map((c) => (
+                    <div
+                      key={c.id}
+                      className="absolute left-0 flex items-center gap-1"
+                      style={{ top: `${c.top}%`, transform: 'translateY(-50%)' }}
+                    >
+                      <i className={`fas ${c.icon} text-[10px] text-gray-300 shrink-0`} />
+                      {expanded && (
+                        <span className="flex flex-col leading-tight text-[8px] font-medium text-gray-200">
+                          <span className="whitespace-nowrap">{t(`legend.cat.${c.id}.l1`)}</span>
+                          <span className="whitespace-nowrap">{t(`legend.cat.${c.id}.l2`)}</span>
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Barra de color clasificada */}
               <div
@@ -272,7 +350,7 @@ function MobileLegend({ barHeight }) {
             {/* Nota de piso — solo al expandir, para no ensanchar el panel colapsado */}
             {expanded && (
               <div className="mt-1 text-[7px] text-gray-500 leading-none">
-                {'<'}{BASE_VAL} dBZ: transparente
+                {'<'}{BASE_VAL} dBZ: {t('legend.transparent')}
               </div>
             )}
           </div>
@@ -291,10 +369,25 @@ export default function ColorLegend() {
     return () => window.removeEventListener('animbar-resize', handler)
   }, [])
 
+  /* Categorías de lluvia: estado compartido por las vistas de escritorio y móvil */
+  const [showRainCategories, setShowRainCategories] = useState(readRainCategoriesPref)
+  useEffect(() => {
+    writeRainCategoriesPref(showRainCategories)
+  }, [showRainCategories])
+  const toggleRainCategories = () => setShowRainCategories((v) => !v)
+
   return (
     <>
-      <DesktopLegend barHeight={barHeight} />
-      <MobileLegend barHeight={barHeight} />
+      <DesktopLegend
+        barHeight={barHeight}
+        showRainCategories={showRainCategories}
+        onToggleRainCategories={toggleRainCategories}
+      />
+      <MobileLegend
+        barHeight={barHeight}
+        showRainCategories={showRainCategories}
+        onToggleRainCategories={toggleRainCategories}
+      />
     </>
   )
 }

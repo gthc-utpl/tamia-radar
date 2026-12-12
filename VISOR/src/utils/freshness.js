@@ -1,4 +1,5 @@
 import { RADAR_FRESHNESS } from '../config/radars'
+import { t } from '../i18n'
 
 export function getFreshness(timestamp, now = Date.now()) {
   if (!timestamp) return 'no-data'
@@ -12,10 +13,10 @@ export function formatAge(timestamp, now = Date.now()) {
   if (!timestamp) return null
   const diff = now - new Date(timestamp).getTime()
   const mins = Math.floor(diff / 60000)
-  if (mins < 1) return 'ahora'
-  if (mins < 60) return `hace ${mins} min`
+  if (mins < 1) return t('age.now')
+  if (mins < 60) return t('age.min', { m: mins })
   const hrs = Math.floor(mins / 60)
   const remainingMins = mins % 60
-  if (hrs < 24) return remainingMins > 0 ? `hace ${hrs}h ${remainingMins}m` : `hace ${hrs}h`
-  return `hace ${Math.floor(hrs / 24)}d`
+  if (hrs < 24) return remainingMins > 0 ? t('age.hm', { h: hrs, m: remainingMins }) : t('age.h', { h: hrs })
+  return t('age.d', { d: Math.floor(hrs / 24) })
 }

@@ -1,0 +1,2 @@
+scenario,failed_cycles,simulated_hours,upload_attempts_during_outage,frames_delivered_after_recovery,frames_expected,in_chronological_order,frames_set_aside
+api_http_500_for_96_cycles,96,8.0,117,97,97,True,0

@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS radar_frames (
     id SERIAL PRIMARY KEY,
     radar_id VARCHAR(20) REFERENCES radars(id) ON DELETE CASCADE,
     filename VARCHAR(255) NOT NULL,
-    relative_path TEXT NOT NULL,       -- Ruta relativa: 'loxx/2026/090/radar_loxx_...'
+    relative_path TEXT NOT NULL,       -- Ruta relativa: 'radar/loxx/DBZH/2026/090/radar_loxx_...'
     timestamp_local TIMESTAMP NOT NULL, -- Hora local de Ecuador (UTC-5)
     timestamp_utc TIMESTAMP NOT NULL,
     size_bytes BIGINT,                 -- Tamaño del archivo en bytes

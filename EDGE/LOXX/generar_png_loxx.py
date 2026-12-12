@@ -62,10 +62,10 @@ try:
     SETTINGS = CONFIG['Settings']
     PROCESSING = CONFIG['RecentProcessing']
 
-    RADAR_DIR = SETTINGS.get('radar_dir', 'F:/LOXX/H5')
-    CLUTTER_DIR = SETTINGS.get('clutter_dir', 'F:/LOXX/Clutter/Reference')
-    OUTPUT_DIR = os.path.join(SETTINGS.get('output_dir', 'E:/RainfallMonitorV2/data/h5/output'), 'png_individual')
-    CLUTTER_CACHE_FILE = os.path.join(SETTINGS.get('output_dir', 'E:/RainfallMonitorV2/data/h5/output'), SETTINGS.get('clutter_cache_file', 'clutter_cache_dbzh.pkl'))
+    RADAR_DIR = SETTINGS.get('radar_dir', './data_test/20260626')
+    CLUTTER_DIR = SETTINGS.get('clutter_dir', './data_test/clutter_data')
+    OUTPUT_DIR = os.path.join(SETTINGS.get('output_dir', '.'), 'png_individual')
+    CLUTTER_CACHE_FILE = os.path.join(SETTINGS.get('output_dir', '.'), SETTINGS.get('clutter_cache_file', 'clutter_cache_dbzh.pkl'))
     REGENERATE_CLUTTER = SETTINGS.getboolean('regenerate_clutter', False)
 
     MIN_DBZH_THRESHOLD = PROCESSING.getfloat('min_dbzh_threshold', 8.0)
@@ -86,10 +86,10 @@ except Exception as e:
     print(f"Error cargando configuración: {e}")
     print("Usando valores por defecto...")
 
-    RADAR_DIR = 'F:/LOXX/H5'
-    CLUTTER_DIR = 'F:/LOXX/Clutter/Reference'
-    OUTPUT_DIR = 'E:/RainfallMonitorV2/data/h5/output/png_individual'
-    CLUTTER_CACHE_FILE = 'E:/RainfallMonitorV2/data/h5/output/clutter_cache_dbzh.pkl'
+    RADAR_DIR = './data_test/20260626'
+    CLUTTER_DIR = './data_test/clutter_data'
+    OUTPUT_DIR = './png_individual'
+    CLUTTER_CACHE_FILE = './clutter_cache_dbzh.pkl'
     REGENERATE_CLUTTER = False
 
     MIN_DBZH_THRESHOLD = 8.0

@@ -2,12 +2,21 @@
 # Copiar a 'uploader_config.ini' y completar. Ese archivo está en .gitignore.
 #
 # Alternativa recomendada en el nodo: definir variables de entorno
-#   RADAR_API_KEY, RADAR_API_URL, RADAR_WATCH_DIR, RADAR_OUTPUT_DIR
+#   RADAR_API_KEY, RADAR_API_URL, RADAR_WATCH_DIR, RADAR_OUTPUT_DIR,
+#   RADAR_UPLOADER_LOG
 # (tienen prioridad sobre este archivo).
+#
+# Las rutas relativas se resuelven respecto a la carpeta del script.
+# output_dir debe ser <output_dir de config.ini>/png_individual, que es donde
+# escribe generar_png_loxx.py (ahí se guardan también la cola de reintentos
+# upload_retry_queue.json y upload_dead_letter.json).
 
 [uploader]
 api_url = http://localhost:8000
-api_key = PON_AQUI_LA_CLAVE_NUEVA_ROTADA
+api_key = PON_AQUI_LA_CLAVE
 radar_id = loxx
-watch_dir = F:\LOXX\H5
-output_dir = E:\RainfallMonitorV2\data\h5\output\png_individual
+# Carpeta a la que llegan los volúmenes .h5.gz del radar
+watch_dir = ./data_in
+output_dir = ./png_individual
+# Registro rotatorio del uploader (por defecto logs/uploader.log)
+log_path = logs/uploader.log

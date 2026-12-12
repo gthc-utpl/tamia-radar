@@ -1,18 +1,43 @@
-# main.py - API central de TAMIA (tiempo real)
+# main.py - API central de TAMIA (tiempo real, V2.3)
 # Incluye: WebSockets, filtro temporal, API Key y schemas Pydantic.
+#
+# Rutas (5):
+#   POST /upload/{radar_id}   subida de un frame desde un nodo (cabecera X-Api-Key)
+#   GET  /frames/{radar_id}   frames de las últimas N horas (hours_back, end_date)
+#   GET  /radars              catálogo de radares
+#   GET  /data/...            PNG almacenados (archivos estáticos)
+#   WS   /ws/radar/updates    notificaciones NEW_RADAR_FRAME en tiempo real
+# La documentación automática (/docs, /redoc, /openapi.json) está desactivada:
+# esas rutas responden 404.
+#
+# V2.3: POST /upload es idempotente. Si ya existe un frame con el mismo
+# (radar_id, timestamp_local, data_type), responde 201 {"status": "duplicate"}
+# sin reescribir el archivo, sin insertar otra fila y sin notificar de nuevo.
+#
+# Variables de entorno (.env):
+#   DATABASE_URL          conexión a PostgreSQL (ver database.py)
+#   RADAR_API_KEY         clave compartida con los nodos (OBLIGATORIA)
+#   RADAR_CORS_ORIGINS    orígenes permitidos para el visor, separados por comas
+#                         (por defecto "*"; en producción, el dominio del visor)
+#   RADAR_API_ACCESS_LOG  archivo del registro de accesos (por defecto
+#                         access.log junto a este archivo)
 
 from fastapi import (
-    FastAPI, 
-    Depends, 
-    UploadFile, 
-    File, 
-    HTTPException, 
-    Form, 
-    WebSocket, 
+    FastAPI,
+    Depends,
+    UploadFile,
+    File,
+    HTTPException,
+    Form,
+    WebSocket,
     WebSocketDisconnect,
-    Header
+    Header,
+    Query,
+    Request
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
@@ -35,20 +60,50 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 # Crear tablas en DB si no existen
 models.Base.metadata.create_all(bind=engine)
 
-# API Key para proteger el endpoint de subida (configurar en .env).
-# Sin valor por defecto real: si RADAR_API_KEY no está definido, se usa un
-# placeholder no funcional para evitar exponer la clave en el código.
-API_KEY = os.getenv("RADAR_API_KEY", "CHANGE_ME")
+# API Key para proteger el endpoint de subida (configurar en .env)
+API_KEY = os.getenv("RADAR_API_KEY")
+if not API_KEY:
+    raise RuntimeError("RADAR_API_KEY no está configurada — el servicio no puede iniciar")
 
-app = FastAPI(title="TAMIA Central API - Real Time", version="2.2.0")
+app = FastAPI(
+    title="TAMIA Central API - Real Time",
+    version="2.3.0",
+    root_path_in_servers=False,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None
+)
 
-# Habilitar CORS para que el Visor React pueda consultar la API
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(status_code=422, content={"detail": "Bad request"})
+
+@app.get("/docs", include_in_schema=False)
+@app.get("/redoc", include_in_schema=False)
+@app.get("/openapi.json", include_in_schema=False)
+def docs_disabled():
+    raise HTTPException(status_code=404, detail="Documentación no disponible")
+
+# Habilitar CORS para que el Visor React pueda consultar la API (solo GET).
+# Orígenes desde RADAR_CORS_ORIGINS (separados por comas); por defecto "*".
+CORS_ORIGINS = [o.strip() for o in os.getenv("RADAR_CORS_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET"],
+    allow_headers=["Content-Type"],
 )
+
+LOG_FILE = os.getenv("RADAR_API_ACCESS_LOG") or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'access.log')
+
+@app.middleware("http")
+async def log_access(request: Request, call_next):
+    response = await call_next(request)
+    ip = request.headers.get("x-real-ip", request.client.host if request.client else "-")
+    with open(LOG_FILE, "a", encoding="utf-8") as f:
+        f.write(f"{datetime.now().isoformat()} | {ip} | {request.method} {request.url.path} | {response.status_code}\n")
+    return response
 
 # Servir imágenes de radar como archivos estáticos
 app.mount("/data", StaticFiles(directory="data"), name="static_data")
@@ -65,7 +120,6 @@ class RadarOut(BaseModel):
     latitude: float
     longitude: float
     coverage_km: Optional[int] = None
-    data_path: Optional[str] = None
     color_hex: Optional[str] = None
     is_active: bool = True
 
@@ -183,7 +237,21 @@ async def upload_radar_frame(
     ts_local = datetime.strptime(info['timestamp_local'], '%Y-%m-%d %H:%M:%S')
     year = ts_local.strftime('%Y')
     julian_day = ts_local.strftime('%j')
-    
+
+    # 4b. IDEMPOTENCIA: si el frame ya está registrado (reintento del nodo tras
+    # un timeout cuya petición original sí llegó), no se reescribe el archivo,
+    # no se inserta otra fila ni se notifica de nuevo. Se responde 201 porque
+    # los uploaders desplegados solo aceptan 201 como éxito.
+    # OJO: no añadir ningún await entre esta consulta y el commit; con un solo
+    # worker eso es lo que impide que dos envíos simultáneos entren los dos.
+    existente = db.query(models.RadarFrame).filter(
+        models.RadarFrame.radar_id == radar_id,
+        models.RadarFrame.timestamp_local == ts_local,
+        models.RadarFrame.data_type == data_type,
+    ).first()
+    if existente:
+        return {"status": "duplicate", "file": existente.filename}
+
     # NUEVA ESTRUCTURA: radar_id / data_type / year / julian_day
     save_path = UPLOAD_DIR / radar_id / data_type / year / julian_day
     save_path.mkdir(parents=True, exist_ok=True)
@@ -229,16 +297,26 @@ async def upload_radar_frame(
 
 @app.get("/frames/{radar_id}", response_model=List[RadarFrameOut])
 def get_recent_frames(
-    radar_id: str, 
-    hours_back: int = 4, 
+    radar_id: str,
+    hours_back: int = Query(4, ge=1, le=72),
+    end_date: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
     """Obtiene los frames de las últimas N horas con filtro temporal REAL."""
-    cutoff = datetime.now() - timedelta(hours=hours_back)
-    
+    if end_date:
+        try:
+            end_dt = datetime.fromisoformat(end_date)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Formato de end_date inválido")
+    else:
+        end_dt = datetime.now()
+
+    cutoff = end_dt - timedelta(hours=hours_back)
+
     frames = db.query(models.RadarFrame) \
                .filter(models.RadarFrame.radar_id == radar_id) \
                .filter(models.RadarFrame.timestamp_local >= cutoff) \
+               .filter(models.RadarFrame.timestamp_local <= end_dt) \
                .order_by(models.RadarFrame.timestamp_local.desc()) \
                .all()
     return frames

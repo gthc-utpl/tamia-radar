@@ -1,14 +1,17 @@
 import { useRef, useCallback, useMemo } from 'react'
 import useStore from '../../store/useStore'
-import { useAnimation } from '../../hooks/useAnimation'
 import { formatTimeShort, formatDateShort, getLocalDate } from '../../utils/julianDate'
 import { isImageCached } from '../../services/imageCache'
+import { useT, getLocale } from '../../i18n'
 
-export default function Timeline() {
+/* seekTo y totalFrames llegan de AnimationBar: aquí no se llama a useAnimation()
+   para no crear un segundo bucle de reproducción. */
+export default function Timeline({ seekTo, totalFrames }) {
   const frames = useStore((s) => s.frames)
   const currentFrameIndex = useStore((s) => s.currentFrameIndex)
   const radarFrames = useStore((s) => s.radarFrames)
-  const { seekTo, totalFrames } = useAnimation()
+  const locale = getLocale(useStore((s) => s.lang))
+  const t = useT()
   const trackRef = useRef(null)
   const isDragging = useRef(false)
 
@@ -84,18 +87,18 @@ export default function Timeline() {
           boundaries.push({
             index: i,
             pct: (i / Math.max(totalFrames - 1, 1)) * 100,
-            date: formatDateShort(frames[i]),
+            date: formatDateShort(frames[i], locale),
           })
         }
       }
     }
 
     const label = spans
-      ? `${formatDateShort(frames[0])} — ${formatDateShort(frames[totalFrames - 1])}`
-      : formatDateShort(frames[0])
+      ? `${formatDateShort(frames[0], locale)} — ${formatDateShort(frames[totalFrames - 1], locale)}`
+      : formatDateShort(frames[0], locale)
 
     return { spansMultipleDays: spans, dayBoundaries: boundaries, dateLabel: label }
-  }, [totalFrames, frames])
+  }, [totalFrames, frames, locale])
 
   const bufferSegments = useMemo(() => {
     if (totalFrames === 0) return []
@@ -141,7 +144,7 @@ export default function Timeline() {
         ref={trackRef}
         className="relative w-full h-8 flex items-center cursor-pointer group"
         role="slider"
-        aria-label="Línea de tiempo"
+        aria-label={t('timeline.label')}
         aria-valuemin={0}
         aria-valuemax={totalFrames - 1}
         aria-valuenow={currentFrameIndex}

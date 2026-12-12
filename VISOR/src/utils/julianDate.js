@@ -1,3 +1,5 @@
+import { getLocale } from '../i18n'
+
 export function dateToJulianDay(date) {
   const start = new Date(date.getFullYear(), 0, 0)
   const diff = date - start
@@ -8,7 +10,7 @@ export function dateToJulianDay(date) {
 export function formatTimestamp(dateStr) {
   const date = new Date(dateStr)
   const utc = date.toISOString().slice(11, 16) + ' UTC'
-  const lt = date.toLocaleTimeString('es-EC', {
+  const lt = date.toLocaleTimeString(getLocale(), {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'America/Guayaquil',
@@ -18,13 +20,13 @@ export function formatTimestamp(dateStr) {
 
 export function formatDateTimeFull(dateStr) {
   const date = new Date(dateStr)
-  const datePart = date.toLocaleDateString('es-EC', {
+  const datePart = date.toLocaleDateString(getLocale(), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
     timeZone: 'America/Guayaquil',
   })
-  const timePart = date.toLocaleTimeString('es-EC', {
+  const timePart = date.toLocaleTimeString(getLocale(), {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'America/Guayaquil',
@@ -34,16 +36,16 @@ export function formatDateTimeFull(dateStr) {
 
 export function formatTimeShort(dateStr) {
   const date = new Date(dateStr)
-  return date.toLocaleTimeString('es-EC', {
+  return date.toLocaleTimeString(getLocale(), {
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'America/Guayaquil',
   })
 }
 
-export function formatDateShort(dateStr) {
+export function formatDateShort(dateStr, locale = getLocale()) {
   const date = new Date(dateStr)
-  return date.toLocaleDateString('es-EC', {
+  return date.toLocaleDateString(locale, {
     day: '2-digit',
     month: 'short',
     timeZone: 'America/Guayaquil',

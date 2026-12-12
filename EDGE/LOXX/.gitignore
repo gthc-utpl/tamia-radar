@@ -4,6 +4,13 @@ uploader_config.ini
 
 # Colas / estado de runtime
 upload_retry_queue.json
+upload_retry_queue.json.*
+upload_dead_letter.json
+logs/
+
+# Salidas
+png_individual/
+data_in/
 
 # Artefactos temporales
 __pycache__/

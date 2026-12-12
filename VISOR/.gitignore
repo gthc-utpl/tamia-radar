@@ -35,6 +35,3 @@ desktop.ini
 
 # Radar data (symlink to local data)
 public/data
-
-# Claude Code
-.claude/

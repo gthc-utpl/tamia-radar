@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import useStore from '../store/useStore'
 import { RADARS } from '../config/radars'
+import { t } from '../i18n'
 
 function haversineDistance(lat1, lon1, lat2, lon2) {
   const R = 6371
@@ -22,7 +23,7 @@ export function useGeolocation() {
 
   const startWatching = useCallback(() => {
     if (!navigator.geolocation) {
-      addToast('Geolocalización no disponible en este navegador', 'error')
+      addToast(t('geo.unavailable'), 'error')
       return
     }
 
@@ -50,7 +51,7 @@ export function useGeolocation() {
         setUserLocation({ ...loc, nearestRadar })
       },
       (err) => {
-        addToast('Error de ubicación: ' + err.message, 'warning')
+        addToast(t('geo.error') + err.message, 'warning')
       },
       { enableHighAccuracy: true, maximumAge: 30000 }
     )

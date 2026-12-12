@@ -2,6 +2,12 @@
 """
 Genera un PNG RGBA (con transparencia) desde un archivo .nc4 del radar GUAXX.
 
+Versión 2026-12-11: nueva clave [PROCESSING] azimuth_offset_deg (por defecto 0 =
+sin cambio). Desfase de azimut del instrumento en grados (positivo = el eco
+aparece en sentido horario respecto a su azimut real); el nodo lo compensa
+girando el producto en sentido contrario alrededor del sitio del radar (vecino
+más cercano, mismos bounds).
+
 Escala de color: LUT discreta Furuno WR110 v8 (jet), 8-70 dBZ, 13 clases,
 la misma que usan el nodo LOXX, el visor y las figuras del paper. Los valores
 < 8 dBZ (MIN_DBZH_THRESHOLD) son transparentes.
@@ -93,6 +99,12 @@ DBZH_OFFSET = float(config["RADAR"]["dbzh_offset"])
 # Rotación (DEPRECADA aquí: si no es 0, solo avisamos)
 ROTATION_DEGREES = float(config["PROCESSING"].get("rotation_degrees", "0"))
 
+# Desfase de azimut del instrumento (grados). Positivo = el eco aparece girado en
+# sentido horario respecto a su azimut real (azimut_archivo = azimut_real + offset).
+# El nodo lo compensa girando el producto en sentido contrario (antihorario si es
+# positivo) alrededor del sitio del radar. 0 (por defecto) = no se toca el array.
+AZIMUTH_OFFSET_DEG = float(config["PROCESSING"].get("azimuth_offset_deg", "0"))
+
 def extraer_fecha_hora(nombre_archivo: str):
     """Extrae fecha y hora (UTC) del nombre del archivo .nc4: YYYYMMDDHHMM..."""
     try:
@@ -170,6 +182,55 @@ def asegurar_orientacion_north_up(dbz: np.ndarray, lat: np.ndarray, lon: np.ndar
 
     return dbz_fixed, lat_fixed, lon_fixed
 
+def compensar_desfase_azimut(datos: np.ndarray, lat: np.ndarray, lon: np.ndarray,
+                             offset_deg: float, nodata=NODATA):
+    """
+    Compensa un desfase de azimut del instrumento: out(az) = in(az + offset_deg).
+    En la imagen north-up equivale a girar el producto offset_deg grados en
+    sentido ANTIHORARIO (si es positivo) alrededor del centro de la malla (sitio
+    del radar), calculado a partir de los vectores lat/lon.
+
+    - Remuestreo por vecino más cercano: no se interpolan ni se crean valores.
+    - Distancias métricas: cada eje se escala por su tamaño de celda en km
+      (paso en lat; paso en lon x cos(lat central)), sin anisotropía.
+    - Celdas cuyo origen cae fuera de la malla -> nodata. Los bounds no cambian.
+    - offset_deg == 0 -> devuelve el mismo array, sin tocarlo.
+    """
+    if offset_deg == 0:
+        return datos
+
+    lat = np.asarray(lat, dtype=np.float64)
+    lon = np.asarray(lon, dtype=np.float64)
+    h, w = datos.shape
+    if lat.size != h or lon.size != w or h < 2 or w < 2:
+        raise ValueError("lat/lon no coinciden con la forma del array.")
+
+    lat_c = 0.5 * (lat[0] + lat[-1])
+    lon_c = 0.5 * (lon[0] + lon[-1])
+    km_por_grado = 111.195  # esfera de 6371 km
+    ky = km_por_grado                                   # km por grado de lat
+    kx = km_por_grado * np.cos(np.radians(lat_c))       # km por grado de lon
+    dlat = lat[1] - lat[0]                              # con signo
+    dlon = lon[1] - lon[0]
+
+    # Posición (km) de cada celda de salida respecto al centro: x este, y norte
+    x = ((lon - lon_c) * kx)[np.newaxis, :]
+    y = ((lat - lat_c) * ky)[:, np.newaxis]
+
+    # Origen en el array de entrada: mismo rango, azimut + offset (giro horario
+    # del punto de lectura = giro antihorario de la imagen)
+    th = np.radians(offset_deg)
+    xs = x * np.cos(th) + y * np.sin(th)
+    ys = -x * np.sin(th) + y * np.cos(th)
+
+    col = np.rint((lon_c + xs / kx - lon[0]) / dlon).astype(np.int64)
+    fil = np.rint((lat_c + ys / ky - lat[0]) / dlat).astype(np.int64)
+    ok = (col >= 0) & (col < w) & (fil >= 0) & (fil < h)
+
+    salida = np.full(datos.shape, nodata, dtype=datos.dtype)
+    salida[ok] = datos[fil[ok], col[ok]]
+    return salida
+
 def construir_transform_desde_latlon(lat: np.ndarray, lon: np.ndarray):
     """
     Construye transform Affine asumiendo lat/lon como centros de píxel,
@@ -235,6 +296,9 @@ def procesar_nc4(filepath: str):
 
         # Orientación correcta
         dbz, lat, lon = asegurar_orientacion_north_up(dbz, lat, lon)
+
+        # Compensación del desfase de azimut del instrumento (0 = sin cambio)
+        dbz = compensar_desfase_azimut(dbz, lat, lon, AZIMUTH_OFFSET_DEG, NODATA)
 
         # Transform correcto
         transform = construir_transform_desde_latlon(lat, lon)
@@ -318,7 +382,8 @@ def guardar_outputs(imagen: Image.Image, dt_utc: datetime, bounds_leaflet, dims_
         "file": output_filename,
 
         "orientation_fix": "flip_vertical_if_lat_ascending",
-        "rotation_degrees": 0
+        "rotation_degrees": 0,
+        "azimuth_offset_deg": AZIMUTH_OFFSET_DEG
     }
 
     metadata_path = os.path.join(BASE_OUTPUT, f"{timestamp_utc}_metadata.json")
@@ -346,6 +411,10 @@ def main():
     if ROTATION_DEGREES != 0:
         print(f"[AVISO] rotation_degrees={ROTATION_DEGREES} en config.ini, pero este pipeline NO rota.")
         print("        La rotación rompe la georreferenciación en Leaflet. Se forzará a 0.\n")
+
+    if AZIMUTH_OFFSET_DEG != 0:
+        print(f"[INFO] azimuth_offset_deg={AZIMUTH_OFFSET_DEG}: se compensa el desfase de azimut "
+              f"(giro de {AZIMUTH_OFFSET_DEG}° antihorario alrededor del sitio; bounds sin cambio).")
 
     if args.file:
         filepath = args.file

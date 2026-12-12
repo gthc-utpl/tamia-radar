@@ -779,9 +779,9 @@ def load_config(config_file='config.ini'):
 
     default_config = {
         'Settings': {
-            'clutter_dir': r"F:\LOXX\Clutter\Reference",
-            'radar_dir': r"F:\LOXX\H5",
-            'output_dir': r"E:\RainfallMonitorV2\data\h5\output",
+            'clutter_dir': './data_test/clutter_data',
+            'radar_dir': './data_test/20260626',
+            'output_dir': '.',
             'regenerate_clutter': 'False',
             'clutter_cache_file': 'clutter_cache_dbzh.pkl',
             'cache_cleanup_days': '30',

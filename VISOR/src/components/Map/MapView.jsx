@@ -13,6 +13,7 @@ import useStore from '../../store/useStore'
 import { RADARS, MAP_CONFIG, BASE_LAYERS } from '../../config/radars'
 import { useCurrentFrame } from '../../hooks/useCurrentFrame'
 import RadarOverlay from './RadarOverlay'
+import { useT } from '../../i18n'
 
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
 import markerIcon from 'leaflet/dist/images/marker-icon.png'
@@ -38,7 +39,7 @@ function createRadarIcon(color) {
       align-items: center;
       justify-content: center;
       box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-    "><i class="fas fa-broadcast-tower" style="color:${color};font-size:12px"></i></div>`,
+    "><i class="fas fa-satellite-dish" style="color:${color};font-size:12px"></i></div>`,
     iconSize: [30, 30],
     iconAnchor: [15, 15],
   })
@@ -108,12 +109,14 @@ function MapEventHandler({ mapRef }) {
 export default function MapView({ mapRef }) {
   const radarVisibility = useStore((s) => s.radarVisibility)
   const radarOpacity = useStore((s) => s.radarOpacity)
+  const radarOnTop = useStore((s) => s.radarOnTop)
   const showMarkers = useStore((s) => s.showMarkers)
   const showCoverage = useStore((s) => s.showCoverage)
   const latestRecords = useStore((s) => s.latestRecords)
   const animationActive = useStore((s) => s.animationActive)
   const customDate = useStore((s) => s.customDate)
   const frameData = useCurrentFrame()
+  const t = useT()
 
   // Freshness check only applies in live mode (no historical date selected)
   const isLive = !animationActive
@@ -153,13 +156,13 @@ export default function MapView({ mapRef }) {
               <strong style={{ color: radar.colorHex }}>{radar.name}</strong>
               <span className="text-gray-500"> — {radar.location}</span>
               <br />
-              Cobertura: {Math.round(radar.coverageKm)} km
+              {t('radar.coverage')}: {Math.round(radar.coverageKm)} km
               <br />
-              Resolución: {radar.resolution}
+              {t('radar.resolution')}: {radar.resolution}
               <br />
-              Actualización: {radar.frequency}
+              {t('radar.update')}: {radar.frequency}
               <br />
-              Coords: {radar.lat.toFixed(4)}°, {radar.lon.toFixed(4)}°
+              {t('radar.coords')}: {radar.lat.toFixed(4)}°, {radar.lon.toFixed(4)}°
             </div>
           </Popup>
         </Circle>
@@ -176,11 +179,11 @@ export default function MapView({ mapRef }) {
               <div className="text-sm">
                 <strong>{radar.name}</strong> - {radar.location}
                 <br />
-                Cobertura: {Math.round(radar.coverageKm)} km
+                {t('radar.coverage')}: {Math.round(radar.coverageKm)} km
                 <br />
-                Resolución: {radar.resolution}
+                {t('radar.resolution')}: {radar.resolution}
                 <br />
-                Coords: {radar.lat.toFixed(4)}, {radar.lon.toFixed(4)}
+                {t('radar.coords')}: {radar.lat.toFixed(4)}, {radar.lon.toFixed(4)}
               </div>
             </Popup>
           </Marker>
@@ -199,6 +202,7 @@ export default function MapView({ mapRef }) {
             opacity={radarOpacity}
             visible={radarVisibility[id]}
             isLive={isLive}
+            zIndex={id === radarOnTop ? 2 : 1}
           />
         )
       })}

@@ -1,0 +1,5 @@
+burst,link_profile,file_type,n_files,first_raw_volume,last_raw_volume,received_intact,png_produced,measured_duration_s
+png_256k,256k,png,6,1003_20260626_050000.h5.gz,1003_20260626_052500.h5.gz,6,6,8.1076
+png_2M,2M,png,6,1003_20260626_050000.h5.gz,1003_20260626_052500.h5.gz,6,6,3.8548
+raw_256k,256k,raw,6,1003_20260626_050000.h5.gz,1003_20260626_052500.h5.gz,6,6,308.6476
+raw_2M,2M,raw,6,1003_20260626_050000.h5.gz,1003_20260626_052500.h5.gz,6,6,243.5057

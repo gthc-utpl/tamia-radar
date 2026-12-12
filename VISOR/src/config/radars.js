@@ -14,6 +14,9 @@ export const RADARS = {
     zIndex: 201,
     resolution: '250m',
     frequency: '5 min',
+    // Tipo de producto (clave i18n): PPI de una elevación, media de 5 min; hora = fin
+    productNoteKey: 'radar.product.guaxx',
+    productShortKey: 'radar.productShort.guaxx', // versión corta (leyenda)
   },
   loxx: {
     id: 'loxx',
@@ -32,6 +35,9 @@ export const RADARS = {
     zIndex: 200,
     resolution: '250m',
     frequency: '5 min',
+    // Tipo de producto (clave i18n): máximo de 5 elevaciones; hora = inicio
+    productNoteKey: 'radar.product.loxx',
+    productShortKey: 'radar.productShort.loxx', // versión corta (leyenda)
   },
 }
 

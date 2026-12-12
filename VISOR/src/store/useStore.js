@@ -1,10 +1,45 @@
 import { create } from 'zustand'
 import { ANIMATION_CONFIG } from '../config/radars'
+import { getInitialLang, saveLang } from '../i18n/lang'
+
+/* Preferencias de capas guardadas en localStorage (si no está disponible,
+   duran solo la sesión). Por defecto, la vista de siempre: opacidad 100 %
+   y GUAXX encima de LOXX en la zona de solape. */
+const OPACITY_KEY = 'tamia.radarOpacity'
+const ON_TOP_KEY = 'tamia.radarOnTop'
+const RADAR_IDS = ['guaxx', 'loxx']
+
+function readPref(key) {
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writePref(key, value) {
+  try {
+    window.localStorage.setItem(key, String(value))
+  } catch {
+    /* localStorage no disponible (modo privado, almacenamiento bloqueado) */
+  }
+}
+
+function getInitialOpacity() {
+  const n = parseInt(readPref(OPACITY_KEY), 10)
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : 100
+}
+
+function getInitialOnTop() {
+  const v = readPref(ON_TOP_KEY)
+  return RADAR_IDS.includes(v) ? v : 'guaxx'
+}
 
 const useStore = create((set, get) => ({
   // Radar state
   radarVisibility: { guaxx: true, loxx: true },
-  radarOpacity: 100,
+  radarOpacity: getInitialOpacity(),
+  radarOnTop: getInitialOnTop(), // radar dibujado encima en el solape
   showMarkers: false,
   showCoverage: false,
   latestRecords: { guaxx: null, loxx: null },
@@ -31,6 +66,7 @@ const useStore = create((set, get) => ({
   sidebarOpen: false,
   legendMinimized: false,
   toasts: [],
+  lang: getInitialLang(), // 'es' | 'en'
 
   // Location state
   userLocation: null,
@@ -42,7 +78,14 @@ const useStore = create((set, get) => ({
       radarVisibility: { ...s.radarVisibility, [radarId]: visible },
     })),
 
-  setRadarOpacity: (opacity) => set({ radarOpacity: opacity }),
+  setRadarOpacity: (opacity) => {
+    writePref(OPACITY_KEY, opacity)
+    set({ radarOpacity: opacity })
+  },
+  setRadarOnTop: (radarId) => {
+    writePref(ON_TOP_KEY, radarId)
+    set({ radarOnTop: radarId })
+  },
   setShowMarkers: (show) => set({ showMarkers: show }),
   setShowCoverage: (show) => set({ showCoverage: show }),
   setLatestRecord: (radarId, record) =>
@@ -72,6 +115,10 @@ const useStore = create((set, get) => ({
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
   setLegendMinimized: (min) => set({ legendMinimized: min }),
+  setLang: (lang) => {
+    saveLang(lang)
+    set({ lang })
+  },
 
   addToast: (message, type = 'info', duration = 3000) => {
     const id = Date.now()

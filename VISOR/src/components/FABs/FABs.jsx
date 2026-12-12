@@ -2,6 +2,7 @@ import { useCallback, useState, useEffect } from 'react'
 import useStore from '../../store/useStore'
 import { useGeolocation } from '../../hooks/useGeolocation'
 import { useRadarData } from '../../hooks/useRadarData'
+import { useT } from '../../i18n'
 
 function FAB({ onClick, icon, label, active = false }) {
   return (
@@ -32,6 +33,7 @@ export default function FABs({ mapRef }) {
   const toggleSidebar = useStore((s) => s.toggleSidebar)
   const userLocation = useStore((s) => s.userLocation)
   const addToast = useStore((s) => s.addToast)
+  const t = useT()
 
   const { startWatching } = useGeolocation()
   const { loadLatest, loadAnimationData, refreshAnimationFrames } = useRadarData()
@@ -52,7 +54,7 @@ export default function FABs({ mapRef }) {
   const handleRefresh = useCallback(() => {
     if (!animationActive) {
       loadLatest()
-      addToast('Datos actualizados', 'success')
+      addToast(t('toast.dataUpdated'), 'success')
     } else if (!customDate) {
       // Live mode — incremental refresh with current time
       refreshAnimationFrames(period)
@@ -60,7 +62,7 @@ export default function FABs({ mapRef }) {
       // Custom date mode — reload same period
       loadAnimationData(new Date(customDate), period)
     }
-  }, [animationActive, customDate, period, loadLatest, loadAnimationData, refreshAnimationFrames, addToast])
+  }, [animationActive, customDate, period, loadLatest, loadAnimationData, refreshAnimationFrames, addToast, t])
 
   const handleLocation = useCallback(() => {
     startWatching()
@@ -78,12 +80,12 @@ export default function FABs({ mapRef }) {
       <FAB
         onClick={handleToggleAnimation}
         icon="fa-film"
-        label={animationActive ? 'Desactivar animación' : 'Activar animación'}
+        label={animationActive ? t('fab.animOff') : t('fab.animOn')}
         active={animationActive}
       />
-      <FAB onClick={handleRefresh} icon="fa-sync-alt" label="Actualizar datos" />
-      <FAB onClick={handleLocation} icon="fa-location-arrow" label="Mi ubicación" active={!!userLocation} />
-      <FAB onClick={toggleSidebar} icon="fa-cog" label="Configuración" />
+      <FAB onClick={handleRefresh} icon="fa-sync-alt" label={t('fab.refresh')} />
+      <FAB onClick={handleLocation} icon="fa-location-arrow" label={t('fab.location')} active={!!userLocation} />
+      <FAB onClick={toggleSidebar} icon="fa-cog" label={t('fab.settings')} />
     </div>
   )
 }
